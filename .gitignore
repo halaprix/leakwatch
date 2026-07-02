@@ -26,6 +26,8 @@ secrets.properties
 **/hap/
 **/app/
 !**/phone/app/
+!phone/app/src/
+!phone/app/src/**
 **/oh-package-lock.json5
 **/node_modules/
 oh_modules/
@@ -177,6 +179,9 @@ logs/
 !.gitkeep
 !.gitattributes
 !**/.gitkeep
+!phone/app/src/
+!phone/app/src/**
+!phone/app/src/main/**/*.xml
 
 # Beads (added by `bd init`) — track issues.jsonl, never the embedded DB
 .beads/dolt/
