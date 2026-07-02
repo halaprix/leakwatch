@@ -20,15 +20,6 @@
             </intent-filter>
         </activity>
 
-        <!-- HMS Wear Engine P2P receiver service -->
-        <service
-            android:name=".p2p.WearEngineReceiverService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.huawei.intent.action.WEARABLE_DATA_CHANGED" />
-                <data android:scheme="wear" android:host="*" android:pathPrefix="/leakwatch/battery" />
-            </intent-filter>
-        </service>
     </application>
 
 </manifest>

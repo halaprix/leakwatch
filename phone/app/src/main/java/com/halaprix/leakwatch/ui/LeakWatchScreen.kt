@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.halaprix.leakwatch.BuildConfig
 import com.halaprix.leakwatch.data.BatteryReading
 import com.halaprix.leakwatch.data.DailySummary
 import java.time.Instant
