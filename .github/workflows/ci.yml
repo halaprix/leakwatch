@@ -40,7 +40,7 @@ jobs:
       - name: Validate Markdown links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --no-progress --exclude-loopback --exclude-mail --exclude-file 'docs/screenshots/' README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md AGENTS.md
+          args: --offline --no-progress --exclude-loopback --exclude-mail --exclude-path 'docs/screenshots/' README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md CODE_OF_CONDUCT.md AGENTS.md
         continue-on-error: true
 
   # ──────────────────────────────────────────────────────────────────────
@@ -86,7 +86,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          gradle-home-cache-cleanup: true
+          cache-cleanup: true
 
       - name: Build phone app
         working-directory: phone
