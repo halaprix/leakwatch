@@ -44,16 +44,12 @@ jobs:
         continue-on-error: true
 
   # ──────────────────────────────────────────────────────────────────────
-  # 2. ArkTS / DevEco — runs only when watch/ is touched
+  # 2. ArkTS / DevEco — required structural gate
   # ──────────────────────────────────────────────────────────────────────
   watch-build:
     name: Watch module (ArkTS)
     runs-on: ubuntu-latest
     needs: hygiene
-    if: |
-      contains(github.event.pull_request.changed_files, 'watch/') ||
-      contains(github.event.push.modified, 'watch/') ||
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
 
@@ -65,27 +61,19 @@ jobs:
 
       - name: Validate watch/ structure
         run: |
-          if [ -d watch ]; then
-            echo "Validating watch/ module..."
-            test -f watch/build-profile.json5 || echo "  ⚠️  watch/build-profile.json5 not found (expected once module lands)"
-            test -f watch/oh-package.json5 || echo "  ⚠️  watch/oh-package.json5 not found"
-            test -d watch/entry/src/main/ets || echo "  ⚠️  watch/entry/src/main/ets not found"
-            echo "✅ watch/ structure validated"
-          else
-            echo "ℹ️  watch/ does not exist yet (lands in v0.1.0-alpha.1)"
-          fi
+          test -d watch
+          test -f watch/build-profile.json5
+          test -f watch/oh-package.json5
+          test -d watch/entry/src/main/ets
+          echo "✅ watch/ structure validated"
 
   # ──────────────────────────────────────────────────────────────────────
-  # 3. Kotlin / Android — runs only when phone/ is touched
+  # 3. Kotlin / Android — required compile/lint/test gate
   # ──────────────────────────────────────────────────────────────────────
   phone-build:
     name: Phone module (Kotlin)
     runs-on: ubuntu-latest
     needs: hygiene
-    if: |
-      contains(github.event.pull_request.changed_files, 'phone/') ||
-      contains(github.event.push.modified, 'phone/') ||
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
 
@@ -97,27 +85,22 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
+          gradle-version: '8.9'
           gradle-home-cache-cleanup: true
 
-      - name: Make Gradle wrapper executable
-        if: hashFiles('phone/gradlew') != ''
+      - name: Build phone app
         working-directory: phone
-        run: chmod +x gradlew
-
-      - name: Build (if phone/ exists)
-        if: hashFiles('phone/gradlew') != ''
-        working-directory: phone
-        run: ./gradlew --no-daemon assembleDebug lintDebugUnitTest
+        run: >-
+          gradle --no-daemon
+          :app:assembleDebug
+          :app:lintDebug
+          :app:testDebugUnitTest
         env:
           # Dummy values so build doesn't fail on missing local.properties
           KEYSTORE_FILE: dummy.jks
           KEYSTORE_PASSWORD: dummy
           KEY_ALIAS: dummy
           KEY_PASSWORD: dummy
-
-      - name: Note if phone/ does not exist yet
-        if: hashFiles('phone/gradlew') == ''
-        run: echo "ℹ️  phone/ does not exist yet (lands in v0.2.0-alpha.1)"
 
   # ──────────────────────────────────────────────────────────────────────
   # 4. Docs — every PR
@@ -149,12 +132,15 @@ jobs:
   all-green:
     name: All checks
     runs-on: ubuntu-latest
-    needs: [hygiene, docs]
+    needs: [hygiene, watch-build, phone-build, docs]
     if: always()
     steps:
       - name: Status
         run: |
-          if [ "${{ needs.hygiene.result }}" != "success" ] || [ "${{ needs.docs.result }}" != "success" ]; then
+          if [ "${{ needs.hygiene.result }}" != "success" ] || \
+             [ "${{ needs.watch-build.result }}" != "success" ] || \
+             [ "${{ needs.phone-build.result }}" != "success" ] || \
+             [ "${{ needs.docs.result }}" != "success" ]; then
             echo "❌ One or more required checks failed."
             exit 1
           fi
