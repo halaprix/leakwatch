@@ -85,7 +85,7 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for what landed when.
 | Layer | Choice | Why |
 |---|---|---|
 | Watch (ArkTS) | `@ohos.batteryInfo` + `RelationalStore` | First-party, no permissions, API 6+ |
-| Watch ↔ Phone | HMS Wear Engine 5.0.0.300 | P2P, idiomatic, exposes wearable battery |
+| Watch ↔ Phone | HMS Wear Engine 5.0.1.300 | P2P, idiomatic, exposes wearable battery |
 | Phone (Kotlin) | 2.0 + Jetpack Compose Material 3 | Modern, Marian-familiar |
 | Phone storage | Room 2.6.1 | Reliable, KSP-friendly |
 | Phone charts | Vico 2.0 | Compose-native, small footprint |

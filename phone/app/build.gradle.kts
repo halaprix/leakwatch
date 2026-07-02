@@ -76,7 +76,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
     
     // HMS Wear Engine (real P2P communication)
-    implementation("com.huawei.hms:wear-engine:5.0.0.300")
+    implementation("com.huawei.hms:wearengine:5.0.1.300")
     
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
