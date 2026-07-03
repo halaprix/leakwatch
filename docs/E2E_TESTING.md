@@ -4,9 +4,9 @@
 
 ## Overview
 
-v0.4.0-alpha.1 implements **real HMS Wear Engine P2P** communication:
+v0.4.0-alpha.1 contains the phone-side HMS receiver path and a watch-side sender candidate. Full watch→phone device E2E is still pending AGC Wear Engine setup and watch-side API verification.
 - **Watch** (HarmonyOS NEXT): `BatteryMonitor` → `WearEngineSender` → P2P → phone
-- **Phone** (Android/HMS): `WearEngineReceiverService` → Room DB → UI charts
+- **Phone** (Android/HMS): activity-lifecycle `WearEngineReceiver` → Room DB → UI charts
 
 ## Quick Start (If AGC Already Set Up)
 
@@ -34,8 +34,8 @@ cd phone/
 # (Download from AGC → Project Settings)
 
 # Build → Run on device
-# Expected: WearEngineReceiverService starts automatically
-# When watch sends data: logs "Received X readings from watch"
+# Expected: MainActivity registers WearEngineReceiver through HMS HiWear/P2pClient
+# When watch sends data: logs "Inserted X readings from watch"
 # UI shows: Today tab → live battery, History tab → chart, Settings → analytics
 ```
 
@@ -52,8 +52,8 @@ WearEngineSender: Sent 5 records to phone via P2P
 **Phone logcat:**
 ```
 LeakWatchApp: LeakWatch Application starting
-WearEngineReceiverService: WearEngineReceiverService created
-WearEngineReceiverService: Received 5 readings from watch
+WearEngineReceiver: HMS Wear Engine bonded devices visible: 1
+WearEngineReceiver: Registered HMS Wear Engine receiver for bonded wearable
 WearEngineReceiver: Inserted 5 readings from watch
 ```
 
@@ -97,7 +97,7 @@ See `docs/AGC_SETUP.md` for the full checklist. Quick version:
 
 Once Wear Engine is approved:
 1. AGC → Wear Engine console → **Generate fingerprint**
-2. Save the fingerprint locally (e.g., in `local.properties` as `peerFingerprint=...`)
+2. Save the fingerprint locally (for phone builds: `phone/local.properties` entry `leakwatch.peerFingerprint=...`)
 3. **Do NOT commit this file** (it's in `.gitignore`)
 
 ### Step 5: Download agconnect-services.json
@@ -135,9 +135,9 @@ cd phone/
 | `HMS Core not initialized` | Wrong path | Check `build-profile.json5` (watch) or `build.gradle.kts` (phone) |
 | Wear Engine P2P send fails with `DEVICE_OFFLINE` | Watch and phone not paired | Pair them in Huawei Health app, retry |
 | `peerFingerprint mismatch` | Fingerprint in AGC ≠ local | Regenerate fingerprint in Wear Engine console |
-| Phone doesn't receive data | WearEngineReceiverService not running | Check AndroidManifest.xml, ensure service is declared |
+| Phone doesn't receive data | Receiver not registered or permission/device query failed | Check logcat for `WearEngineReceiver`, HMS permission, bonded device count, and peer fingerprint config |
 | Watch logs "DataClient not initialized" | Wear Engine Kit not approved | Wait for Huawei approval (1-2 days) |
-| Phone logs "battery_readings key missing" | Watch sending wrong format | Check WearEngineSender.ets serialization |
+| Phone logs JSON decode failure | Watch sending wrong format | Check WearEngineSender serialization matches the JSON array documented below |
 
 ---
 
@@ -146,19 +146,17 @@ cd phone/
 **Watch → Phone P2P payload:**
 
 ```json
-{
-  "battery_readings": [
-    {
-      "ts": 1718524800000,
-      "level": 85,
-      "pluggedType": 0,
-      "chargingStatus": 2,
-      "voltage": 4100000,
-      "temperature": 250,
-      "isPresent": true
-    }
-  ]
-}
+[
+  {
+    "ts": 1718524800000,
+    "level": 85,
+    "pluggedType": 0,
+    "chargingStatus": 2,
+    "voltage": 4100000,
+    "temperature": 250,
+    "isPresent": true
+  }
+]
 ```
 
 **Phone deserialization:** `BatteryReadingSerializer.deserialize(ByteArray)` → `List<BatteryReading>`
@@ -167,21 +165,23 @@ cd phone/
 
 ## Battery Budget
 
+These are design targets until measured on the current watch/phone pair.
+
 **Watch:**
-- BatteryMonitor: 120s polling → ~0.3%/day
-- WearEngineSender: 10min flush → ~0.1%/day
-- Total: **<0.5%/day** (target met)
+- BatteryMonitor: 120s polling → target ~0.3%/day
+- WearEngineSender: 10min flush → target ~0.1%/day
+- Total target: **<0.5%/day**
 
 **Phone:**
-- WearEngineReceiverService: listener-driven, no polling → negligible
-- DailyAggregationWorker: once/day at midnight → negligible
-- Total: **<0.1%/day**
+- WearEngineReceiver: listener-driven, no polling → target negligible
+- DailyAggregationWorker: once/day at midnight → target negligible
+- Total target: **<0.1%/day**
 
 ---
 
 ## Next Steps
 
-After successful e2e testing:
+After successful device E2E testing:
 - **v0.5.0-alpha.1**: Low-battery alerts (Push Kit)
 - **v1.0.0**: AppGallery release candidate
 

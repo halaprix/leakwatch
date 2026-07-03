@@ -59,8 +59,8 @@ For Wear Engine specifically:
 1. Apply → provide use-case description ("battery telemetry P2P from companion wearable to phone")
 2. Wait for Huawei approval
 3. Once approved, generate the **fingerprint** in the Wear Engine console
-4. Save the fingerprint locally: `local.properties` entry `peerFingerprint=...`
-5. Save the package name: `local.properties` entry `peerPkgName=com.halaprix.leakwatch`
+4. Save the fingerprint locally: `phone/local.properties` entry `leakwatch.peerFingerprint=...`
+5. Save the watch package name locally: `phone/local.properties` entry `leakwatch.watchPackageName=com.halaprix.leakwatch`
 
 ### 5. Download `agconnect-services.json`
 
