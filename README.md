@@ -52,14 +52,14 @@ The name is a double meaning: **leak** (battery leak) + **watch** (the wrist thi
 │  BatteryMonitor  │                        │  WearEngine      │
 │  + RDB history   │                        │  Receiver        │
 │  + Service Ext.  │                        │  + Room          │
-└──────────────────┘                        │  + Vico chart    │
+└──────────────────┘                        │  + Compose chart │
                                            └──────────────────┘
 ```
 
-- **Watch side** samples `batterySOC`, `chargingStatus`, `batteryTemperature`, `voltage` every **120s** (not 60s) and flushes batches every **10min** over HMS Wear Engine P2P.
-- **Phone side** persists, aggregates daily, and draws the drain curve with Vico.
+- **Watch side** samples `batterySOC`, `chargingStatus`, `batteryTemperature`, `voltage` every **120s** (not 60s) and flushes batches every **10min** over HMS Wear Engine P2P once the watch sender is verified on device.
+- **Phone side** persists, aggregates daily, and draws the drain curve with a Compose Canvas chart.
 - **No foreground service on the watch.** `Service Extension` + work scheduling only.
-- **Total target drain: < 0.5%/24h on the watch**, verified in `docs/BATTERY_BUDGET.md`.
+- **Total target drain: < 0.5%/24h on the watch**; measured device evidence is still pending in `docs/BATTERY_BUDGET.md`.
 
 Full architecture: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 
@@ -67,12 +67,12 @@ Full architecture: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 
 ## 🚧 Status
 
-**Alpha (v0.4.0).** Watch battery monitor + Wear Engine P2P + phone analytics landed. Next milestones:
+**Alpha (v0.4.0).** Watch battery monitor, phone analytics, and the phone-side HMS receiver are in place; real watch→phone E2E remains pending device verification. Next milestones:
 
 - [x] `v0.1.0-alpha` — Watch-side `BatteryMonitor` sampling loop (ArkTS) + RDB
 - [x] `v0.2.0-alpha` — Phone-side Wear Engine receiver + Room persistence
-- [x] `v0.3.0-alpha` — Vico chart, daily aggregation, drain rate
-- [x] `v0.4.0-alpha` — HMS Wear Engine receiver/sender implementation (v0.4.0-alpha.1 tagged; device E2E pending)
+- [x] `v0.3.0-alpha` — Compose chart, daily aggregation, drain rate
+- [x] `v0.4.0-alpha` — HMS Wear Engine phone receiver implementation (v0.4.0-alpha.1 tagged; watch sender/device E2E pending)
 - [ ] `v0.5.0-alpha` — Privacy policy + AppGallery submission
 - [ ] `v1.0.0` — First public release
 
@@ -88,7 +88,7 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for what landed when.
 | Watch ↔ Phone | HMS Wear Engine 5.0.1.300 | P2P, idiomatic, exposes wearable battery |
 | Phone (Kotlin) | 2.0 + Jetpack Compose Material 3 | Modern, Marian-familiar |
 | Phone storage | Room 2.6.1 | Reliable, KSP-friendly |
-| Phone charts | Vico 2.0 | Compose-native, small footprint |
+| Phone charts | Compose Canvas | Buildable lightweight chart; Vico may return later on a pinned version |
 | HMS analytics | HMS Analytics 6.13 + HMS Crash | Replaces Firebase |
 | Build (watch) | Hvigor 5.1.0+ | DevEco Studio standard |
 | Build (phone) | Gradle 8.7 + AGP 8.5 | Standard Android toolchain |
@@ -97,7 +97,7 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for what landed when.
 
 ## 🏁 Getting Started
 
-> ⚠️ **No app code yet.** The `watch/` and `phone/` modules land in the next milestones. This section will grow then.
+> ⚠️ **Alpha code exists.** The `watch/` and `phone/` modules build through CI structure/Android gates, but real device E2E still requires AGC Wear Engine setup and watch-side verification.
 
 ### Prerequisites
 
@@ -106,12 +106,14 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for what landed when.
 - **JDK 17+**, **Node.js 20+** (for tooling)
 - **A Huawei Developer account** — to apply for HMS Wear Engine Kit in AppGallery Connect
 
-### Local setup (scaffolding only)
+### Local setup
 
 ```bash
 git clone https://github.com/halaprix/leakwatch
 cd leakwatch
-# Nothing to build yet. Run `git log` to see the bootstrap.
+# Phone module: open phone/ in Android Studio or run Gradle with JDK 17.
+# Watch module: open watch/ in DevEco Studio.
+# Real P2P requires AGC Wear Engine approval and local, uncommitted config.
 ```
 
 ### Contributing

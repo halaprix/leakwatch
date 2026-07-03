@@ -12,10 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **v0.4.0-alpha.1** — Real HMS Wear Engine P2P receiver/sender implementation (device E2E pending)
+- **v0.4.0-alpha.1** — Real HMS Wear Engine phone receiver implementation (watch sender/device E2E pending)
   - `phone/app/src/main/java/com/halaprix/leakwatch/p2p/BatteryReadingSerializer.kt` — JSON serialization for P2P
   - `phone/app/src/main/java/com/halaprix/leakwatch/p2p/WearEngineReceiver.kt` — HMS `HiWear`/`P2pClient` receiver and Room ingest
-  - `watch/entry/src/main/ets/service/WearEngineSender.ets` — watch-side Wear Engine sender candidate (requires device verification)
+  - `watch/entry/src/main/ets/service/WearEngineSender.ets` — watch-side Wear Engine sender candidate (tracked for device/API verification)
   - `docs/E2E_TESTING.md` — end-to-end testing guide with AGC setup
   - HMS Wear Engine 5.0.1.300 dependency
   - HMS Maven repository in phone/build.gradle.kts

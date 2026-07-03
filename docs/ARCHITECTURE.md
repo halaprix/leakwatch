@@ -59,7 +59,7 @@ batteryInfo.on('batteryInfoChange')
     → WearEngine P2P [batched every 10 min]
       → Phone: WearEngineReceiver
         → Room (BatteryReading entity)
-          → Vico chart (Compose UI)
+          → Compose Canvas chart
 ```
 
 ## Open questions

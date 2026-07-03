@@ -16,6 +16,7 @@ import com.huawei.wearengine.p2p.P2pClient
 import com.huawei.wearengine.p2p.Receiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Phone-side HMS Wear Engine receiver and ingest helper.
@@ -41,6 +42,7 @@ class WearEngineReceiver(
     private val p2pClient: P2pClient = HiWear.getP2pClient(activity)
     private val deviceClient: DeviceClient = HiWear.getDeviceClient(activity)
     private var registeredDevice: Device? = null
+    private val stopped = AtomicBoolean(true)
 
     private val receiver = object : Receiver {
         override fun onReceiveMessage(message: Message?) {
@@ -75,12 +77,13 @@ class WearEngineReceiver(
      * instead of being hard-coded or committed.
      */
     fun start() {
+        stopped.set(false)
         configurePeerIdentity()
-        requestDeviceManagerPermission()
-        registerOnFirstBondedDevice()
+        registerAfterDeviceManagerPermission()
     }
 
     fun stop() {
+        stopped.set(true)
         val device = registeredDevice
         if (device == null) {
             Log.d(tag, "No HMS receiver registered, stop skipped")
@@ -115,10 +118,39 @@ class WearEngineReceiver(
         Log.i(tag, "Configured HMS Wear Engine peer package=$watchPackageName")
     }
 
+    private fun registerAfterDeviceManagerPermission() {
+        HiWear.getAuthClient(activity)
+            .checkPermission(Permission.DEVICE_MANAGER)
+            .addOnSuccessListener { granted ->
+                if (stopped.get()) {
+                    Log.d(tag, "Receiver stopped before HMS permission check completed")
+                    return@addOnSuccessListener
+                }
+
+                if (granted == true) {
+                    Log.i(tag, "HMS Wear Engine DEVICE_MANAGER permission already granted")
+                    registerOnFirstBondedDevice()
+                } else {
+                    requestDeviceManagerPermission()
+                }
+            }
+            .addOnFailureListener { error ->
+                Log.w(
+                    tag,
+                    "Failed to check HMS Wear Engine DEVICE_MANAGER permission; requesting it",
+                    error
+                )
+                requestDeviceManagerPermission()
+            }
+    }
+
     private fun requestDeviceManagerPermission() {
         val callback = object : AuthCallback {
             override fun onOk(permissions: Array<Permission>) {
                 Log.i(tag, "HMS Wear Engine permission granted: ${permissions.joinToString()}")
+                if (!stopped.get()) {
+                    registerOnFirstBondedDevice()
+                }
             }
 
             override fun onCancel() {
@@ -137,8 +169,18 @@ class WearEngineReceiver(
     }
 
     private fun registerOnFirstBondedDevice() {
+        if (stopped.get()) {
+            Log.d(tag, "Receiver stopped before bonded-device query")
+            return
+        }
+
         deviceClient.getBondedDevices()
             .addOnSuccessListener { devices ->
+                if (stopped.get()) {
+                    Log.d(tag, "Receiver stopped before bonded-device query completed")
+                    return@addOnSuccessListener
+                }
+
                 if (devices.isNullOrEmpty()) {
                     Log.w(tag, "No Huawei Health bonded devices visible to HMS Wear Engine")
                     return@addOnSuccessListener
@@ -153,8 +195,19 @@ class WearEngineReceiver(
     }
 
     private fun registerReceiver(device: Device) {
+        if (stopped.get()) {
+            Log.d(tag, "Receiver stopped before HMS receiver registration")
+            return
+        }
+
         p2pClient.registerReceiver(device, receiver)
             .addOnSuccessListener {
+                if (stopped.get()) {
+                    Log.d(tag, "Receiver stopped after HMS registration completed; unregistering")
+                    p2pClient.unregisterReceiver(receiver)
+                    return@addOnSuccessListener
+                }
+
                 registeredDevice = device
                 Log.i(tag, "Registered HMS Wear Engine receiver for bonded wearable")
             }

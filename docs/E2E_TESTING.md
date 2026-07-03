@@ -4,7 +4,7 @@
 
 ## Overview
 
-v0.4.0-alpha.1 implements **real HMS Wear Engine P2P** communication:
+v0.4.0-alpha.1 contains the phone-side HMS receiver path and a watch-side sender candidate. Full watch→phone device E2E is still pending AGC Wear Engine setup and watch-side API verification.
 - **Watch** (HarmonyOS NEXT): `BatteryMonitor` → `WearEngineSender` → P2P → phone
 - **Phone** (Android/HMS): activity-lifecycle `WearEngineReceiver` → Room DB → UI charts
 
@@ -165,21 +165,23 @@ cd phone/
 
 ## Battery Budget
 
+These are design targets until measured on the current watch/phone pair.
+
 **Watch:**
-- BatteryMonitor: 120s polling → ~0.3%/day
-- WearEngineSender: 10min flush → ~0.1%/day
-- Total: **<0.5%/day** (target met)
+- BatteryMonitor: 120s polling → target ~0.3%/day
+- WearEngineSender: 10min flush → target ~0.1%/day
+- Total target: **<0.5%/day**
 
 **Phone:**
-- WearEngineReceiver: listener-driven, no polling → negligible
-- DailyAggregationWorker: once/day at midnight → negligible
-- Total: **<0.1%/day**
+- WearEngineReceiver: listener-driven, no polling → target negligible
+- DailyAggregationWorker: once/day at midnight → target negligible
+- Total target: **<0.1%/day**
 
 ---
 
 ## Next Steps
 
-After successful e2e testing:
+After successful device E2E testing:
 - **v0.5.0-alpha.1**: Low-battery alerts (Push Kit)
 - **v1.0.0**: AppGallery release candidate
 
