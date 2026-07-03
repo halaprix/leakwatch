@@ -72,7 +72,7 @@ Full architecture: [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md).
 - [x] `v0.1.0-alpha` — Watch-side `BatteryMonitor` sampling loop (ArkTS) + RDB
 - [x] `v0.2.0-alpha` — Phone-side Wear Engine receiver + Room persistence
 - [x] `v0.3.0-alpha` — Vico chart, daily aggregation, drain rate
-- [x] `v0.4.0-alpha` — Real HMS Wear Engine P2P (v0.4.0-alpha.1 tagged)
+- [x] `v0.4.0-alpha` — HMS Wear Engine receiver/sender implementation (v0.4.0-alpha.1 tagged; device E2E pending)
 - [ ] `v0.5.0-alpha` — Privacy policy + AppGallery submission
 - [ ] `v1.0.0` — First public release
 

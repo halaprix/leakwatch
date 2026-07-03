@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import com.halaprix.leakwatch.p2p.WearEngineReceiver
 import com.halaprix.leakwatch.ui.LeakWatchScreen
 import com.halaprix.leakwatch.ui.LeakWatchViewModel
@@ -18,6 +19,7 @@ import com.halaprix.leakwatch.ui.theme.LeakWatchTheme
 class MainActivity : ComponentActivity() {
     private val TAG = "MainActivity"
     private val viewModel: LeakWatchViewModel by viewModels()
+    private lateinit var wearEngineReceiver: WearEngineReceiver
     
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,7 +35,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        
-        Log.i(TAG, "LeakWatch started — WearEngineReceiverService will receive P2P data from watch")
+
+        wearEngineReceiver = WearEngineReceiver(activity = this, scope = lifecycleScope)
+        wearEngineReceiver.start()
+        Log.i(TAG, "LeakWatch started — HMS Wear Engine receiver registered from activity lifecycle")
+    }
+
+    override fun onDestroy() {
+        if (::wearEngineReceiver.isInitialized) {
+            wearEngineReceiver.stop()
+        }
+        super.onDestroy()
     }
 }

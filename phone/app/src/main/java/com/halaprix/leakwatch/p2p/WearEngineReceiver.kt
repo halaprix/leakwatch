@@ -1,26 +1,175 @@
 package com.halaprix.leakwatch.p2p
 
+import android.app.Activity
 import android.content.Context
 import android.util.Log
+import com.halaprix.leakwatch.BuildConfig
 import com.halaprix.leakwatch.data.AppDatabase
 import com.halaprix.leakwatch.data.BatteryReading
+import com.huawei.wearengine.HiWear
+import com.huawei.wearengine.auth.AuthCallback
+import com.huawei.wearengine.auth.Permission
+import com.huawei.wearengine.device.Device
+import com.huawei.wearengine.device.DeviceClient
+import com.huawei.wearengine.p2p.Message
+import com.huawei.wearengine.p2p.P2pClient
+import com.huawei.wearengine.p2p.Receiver
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
- * Phone-side ingest helper for watch battery readings.
+ * Phone-side HMS Wear Engine receiver and ingest helper.
  *
- * The previous implementation extended Google Wear OS Data Layer shapes
- * (`WearableListenerService`, `DataEvent`, `DataMapItem`) that are not present
- * in Huawei's HMS Wear Engine SDK. Keep this class compile-safe and limited to
- * database ingest until the real HMS P2P receiver is implemented.
+ * This uses Huawei's real Wear Engine API shape:
+ * - [HiWear.getP2pClient] / [P2pClient]
+ * - [P2pClient.setPeerPkgName]
+ * - [P2pClient.setPeerFingerPrint]
+ * - [P2pClient.registerReceiver]
+ *
+ * It intentionally does not extend Google Wear OS Data Layer classes
+ * (`WearableListenerService`, `DataEvent`, `DataMapItem`).
  */
-class WearEngineReceiver(context: Context) {
+class WearEngineReceiver(
+    private val activity: Activity,
+    private val scope: CoroutineScope
+) {
     private val tag = "WearEngineReceiver"
-    private val db = AppDatabase.getDatabase(context)
+    private val appContext: Context = activity.applicationContext
+    private val db = AppDatabase.getDatabase(appContext)
     private val dao = db.batteryReadingDao()
+
+    private val p2pClient: P2pClient = HiWear.getP2pClient(activity)
+    private val deviceClient: DeviceClient = HiWear.getDeviceClient(activity)
+    private var registeredDevice: Device? = null
+
+    private val receiver = object : Receiver {
+        override fun onReceiveMessage(message: Message?) {
+            if (message == null) {
+                Log.w(tag, "Received null HMS Wear Engine message")
+                return
+            }
+
+            val payload = message.data
+            if (payload == null || payload.isEmpty()) {
+                Log.w(tag, "Received empty HMS Wear Engine payload")
+                return
+            }
+
+            scope.launch {
+                ingestPayload(payload)
+            }
+        }
+    }
 
     companion object {
         const val KEY_BATTERY_READINGS = "battery_readings"
         const val PATH_BATTERY_DATA = "/leakwatch/battery"
+    }
+
+    /**
+     * Initialize HMS P2P receiver for the first bonded Huawei wearable.
+     *
+     * Runtime success still depends on Huawei Health pairing, HMS Core, AGC Wear
+     * Engine approval, matching package name, and peer fingerprint configured via
+     * local Gradle properties. Missing fingerprint is logged as a probe blocker
+     * instead of being hard-coded or committed.
+     */
+    fun start() {
+        configurePeerIdentity()
+        requestDeviceManagerPermission()
+        registerOnFirstBondedDevice()
+    }
+
+    fun stop() {
+        val device = registeredDevice
+        if (device == null) {
+            Log.d(tag, "No HMS receiver registered, stop skipped")
+            return
+        }
+
+        p2pClient.unregisterReceiver(receiver)
+            .addOnSuccessListener {
+                Log.i(tag, "Unregistered HMS Wear Engine receiver")
+            }
+            .addOnFailureListener { error ->
+                Log.w(tag, "Failed to unregister HMS receiver", error)
+            }
+        registeredDevice = null
+    }
+
+    private fun configurePeerIdentity() {
+        val watchPackageName = BuildConfig.LEAKWATCH_WATCH_PACKAGE_NAME
+        val peerFingerprint = BuildConfig.LEAKWATCH_WATCH_PEER_FINGERPRINT
+
+        p2pClient.setPeerPkgName(watchPackageName)
+
+        if (peerFingerprint.isBlank()) {
+            Log.w(
+                tag,
+                "HMS peer fingerprint is blank. Set leakwatch.peerFingerprint in phone/local.properties " +
+                    "after AGC Wear Engine approval; P2P ping/register may fail until then."
+            )
+        }
+
+        p2pClient.setPeerFingerPrint(peerFingerprint)
+        Log.i(tag, "Configured HMS Wear Engine peer package=$watchPackageName")
+    }
+
+    private fun requestDeviceManagerPermission() {
+        val callback = object : AuthCallback {
+            override fun onOk(permissions: Array<Permission>) {
+                Log.i(tag, "HMS Wear Engine permission granted: ${permissions.joinToString()}")
+            }
+
+            override fun onCancel() {
+                Log.w(tag, "HMS Wear Engine permission request cancelled")
+            }
+        }
+
+        HiWear.getAuthClient(activity)
+            .requestPermission(callback, Permission.DEVICE_MANAGER)
+            .addOnSuccessListener {
+                Log.i(tag, "Submitted HMS Wear Engine DEVICE_MANAGER permission request")
+            }
+            .addOnFailureListener { error ->
+                Log.w(tag, "Failed to request HMS Wear Engine DEVICE_MANAGER permission", error)
+            }
+    }
+
+    private fun registerOnFirstBondedDevice() {
+        deviceClient.getBondedDevices()
+            .addOnSuccessListener { devices ->
+                if (devices.isNullOrEmpty()) {
+                    Log.w(tag, "No Huawei Health bonded devices visible to HMS Wear Engine")
+                    return@addOnSuccessListener
+                }
+
+                Log.i(tag, "HMS Wear Engine bonded devices visible: ${devices.size}")
+                registerReceiver(devices.first())
+            }
+            .addOnFailureListener { error ->
+                Log.w(tag, "Failed to query HMS Wear Engine bonded devices", error)
+            }
+    }
+
+    private fun registerReceiver(device: Device) {
+        p2pClient.registerReceiver(device, receiver)
+            .addOnSuccessListener {
+                registeredDevice = device
+                Log.i(tag, "Registered HMS Wear Engine receiver for bonded wearable")
+            }
+            .addOnFailureListener { error ->
+                Log.w(tag, "Failed to register HMS Wear Engine receiver", error)
+            }
+    }
+
+    private suspend fun ingestPayload(payload: ByteArray) {
+        try {
+            val readings = BatteryReadingSerializer.deserialize(payload)
+            insertReadings(readings)
+        } catch (error: Exception) {
+            Log.w(tag, "Failed to decode HMS Wear Engine battery payload", error)
+        }
     }
 
     /**

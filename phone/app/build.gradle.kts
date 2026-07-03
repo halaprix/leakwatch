@@ -1,9 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use(::load)
+    }
+}
+
+fun leakWatchProperty(name: String, default: String = ""): String =
+    providers.gradleProperty(name).orElse(localProperties.getProperty(name, default)).get()
 
 android {
     namespace = "com.halaprix.leakwatch"
@@ -15,6 +27,17 @@ android {
         targetSdk = 34
         versionCode = 4
         versionName = "0.4.0-alpha.1"
+
+        buildConfigField(
+            "String",
+            "LEAKWATCH_WATCH_PACKAGE_NAME",
+            "\"${leakWatchProperty("leakwatch.watchPackageName", "com.halaprix.leakwatch")}\""
+        )
+        buildConfigField(
+            "String",
+            "LEAKWATCH_WATCH_PEER_FINGERPRINT",
+            "\"${leakWatchProperty("leakwatch.peerFingerprint")}\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
